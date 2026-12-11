@@ -1,6 +1,4 @@
 import { NextResponse } from "next/server";
-import fs from "fs";
-import path from "path";
 import { MODEL_DEFAULT, complete, completeVision } from "@/lib/ai/models";
 import {
   ASK_LOOKUP_SYSTEM,
@@ -464,9 +462,12 @@ export async function POST(request: Request) {
         const imageRelativePath = typeof body.imagePath === "string" ? body.imagePath : "/trophic-energy-pyramid.png";
 
         try {
-          const filePath = path.join(process.cwd(), "public", imageRelativePath.replace(/^\//, ""));
-          const imageBuffer = fs.readFileSync(filePath);
-          const imageBase64 = imageBuffer.toString("base64");
+          // Fetched over HTTP from this deployment's own /public assets, so it
+          // works on hosts without a filesystem (Cloudflare Workers).
+          const imageUrl = new URL(`/${imageRelativePath.replace(/^\//, "")}`, request.url);
+          const imageRes = await fetch(imageUrl);
+          if (!imageRes.ok) throw new Error(`image fetch failed: ${imageRes.status}`);
+          const imageBase64 = Buffer.from(await imageRes.arrayBuffer()).toString("base64");
 
           const raw = await completeVision({
             model: MODEL_DEFAULT,
